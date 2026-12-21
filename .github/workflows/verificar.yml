@@ -57,3 +57,34 @@ jobs:
       # Fumaça de verdade: abre o Bloco de Notas, observa, digita, executa um roteiro.
       - name: Fumaça no Bloco de Notas
         run: python src-tauri/ajudantes/computador-win/teste-fumaca.py
+  # 0.8.34: abrir o dn.docs sem internet, com a janela de verdade de cada sistema (provas/sem-internet/prova.mjs).
+  sem-internet:
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [macos-latest, windows-latest, ubuntu-22.04]
+    runs-on: ${{ matrix.platform }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: provas/sem-internet
+      - name: Bibliotecas do Linux
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev xvfb dbus-x11
+      - name: Compilar o app da prova
+        working-directory: provas/sem-internet
+        run: node prova.mjs preparar && cargo build
+      - name: Prova sem internet
+        if: runner.os != 'Linux'
+        working-directory: provas/sem-internet
+        shell: bash
+        run: node prova.mjs "target/debug/prova-sem-internet${{ runner.os == 'Windows' && '.exe' || '' }}"
+      - name: Prova sem internet (Linux)
+        if: runner.os == 'Linux'
+        working-directory: provas/sem-internet
+        run: xvfb-run -a dbus-run-session -- node prova.mjs target/debug/prova-sem-internet

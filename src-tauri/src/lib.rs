@@ -33,6 +33,7 @@ mod copias_acl;
 #[cfg(test)]
 mod salvar_acl;
 mod salvar;
+mod sem_internet;
 #[cfg(test)]
 mod oauth_acl;
 mod meu_chrome;
@@ -386,7 +387,7 @@ pub fn run() {
                 .and_then(|u| u.host_str().map(|h| h.to_string()))
                 .unwrap_or_default();
             // A versão vem do Cargo.toml (13/09: estava fixa em "0.7.1" e a abertura mostrava a versão errada).
-            let script = format!("window.__DNOS_URL__ = {};window.__DNOS_FOTOS__ = {};window.__DNOS_GRAVADOR_MAC__ = {};window.__DNOS_COMPUTADOR__ = {};{}", serde_json::to_string(&base)?, fotos_da_abertura(), maquina::disponivel(), serde_json::to_string(maquina::sistema())?, SCRIPT_INICIAL.replace("__DNOS_VERSAO__", env!("CARGO_PKG_VERSION")));
+            let script = format!("window.__DNOS_URL__ = {};window.__DNOS_FOTOS__ = {};window.__DNOS_GRAVADOR_MAC__ = {};window.__DNOS_COMPUTADOR__ = {};window.__DNOS_DOCS_SEM_INTERNET__ = {};{}", serde_json::to_string(&base)?, fotos_da_abertura(), maquina::disponivel(), serde_json::to_string(maquina::sistema())?, sem_internet::ate(app.handle(), &base), SCRIPT_INICIAL.replace("__DNOS_VERSAO__", env!("CARGO_PKG_VERSION")));
 
             let handle_nav = app.handle().clone();
             let host_nav = host.clone();
@@ -475,6 +476,7 @@ pub fn run() {
             // Aprenda comigo, fase 1 (13/09): gravador da máquina toda (só macOS).
             maquina::instalar(app.handle());
             icone::instalar(app.handle());
+            sem_internet::instalar(app.handle(), base.clone());
             olhar::instalar(app.handle());
             exploracao::instalar(app.handle());
             // Barra dentro do Chrome da pessoa e voz para notas.

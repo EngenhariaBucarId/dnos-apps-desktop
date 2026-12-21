@@ -72,7 +72,7 @@ assinar e notarizar no Mac.
 ## O que a casca faz e o que não faz
 
 - Faz: janela, ícone, instância única, notificação, badge, deep link,
-  links externos no navegador do sistema, tela de sem conexão, updater.
+  links externos no navegador do sistema, tela de sem conexão (0.8.34: abre o dn.docs guardado, ver `provas/sem-internet`), updater.
 - Não faz (fases 2 e 3, por vir): usar o Chrome da pessoa, capturar tela,
   mexer no mouse e teclado. Isso exige a ponte `dnos-node` na VPS e regras
   de segurança próprias.

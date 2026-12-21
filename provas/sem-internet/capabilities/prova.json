@@ -1,0 +1,1 @@
+{ "identifier": "prova", "windows": ["main"], "remote": { "urls": ["http://localhost:*/*", "http://localhost:*"] }, "permissions": ["core:default", "core:event:allow-emit", "core:event:allow-listen"] }

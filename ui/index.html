@@ -35,7 +35,14 @@
 
   p { color:var(--muted); line-height:1.5; margin:.75rem 0 0; }
   button { margin-top:1.25rem; border:1px solid rgba(61,97,255,.5); background:rgba(61,97,255,.12); color:var(--fg); padding:.6rem 1.1rem; border-radius:999px; font:inherit; cursor:pointer; }
+  button:disabled { opacity:.6; cursor:default; }
   button:hover { background:rgba(61,97,255,.22); }
+  button:focus-visible { outline:2px solid var(--primary); outline-offset:2px; }
+  button.principal { background:var(--primary); border-color:var(--primary); color:#fff; font-weight:600; }
+  button.principal:hover { background:#5473FF; }
+  .acoes { display:flex; flex-wrap:wrap; justify-content:center; gap:.6rem; }
+  [hidden] { display:none !important; }
+  #aviso-docs b { color:var(--fg); font-weight:600; }
   #offline { display:none; }
   .rodape { position:fixed; bottom:1rem; left:0; right:0; text-align:center; color:var(--muted); font-size:.75rem; font-family: ui-monospace, monospace; }
   @media (prefers-reduced-motion: reduce) {
@@ -53,8 +60,12 @@
     </div>
     <div id="carregando"><p>Abrindo o seu dn.os…</p></div>
     <div id="offline">
-      <p>Sem conexão com <span id="host">o dn.os</span>. O app precisa de internet para abrir.</p>
-      <button id="tentar" type="button">Tentar de novo</button>
+      <p id="aviso">Sem conexão com <span id="host">o dn.os</span>. O app precisa de internet para abrir.</p>
+      <p id="aviso-docs" hidden>Sem conexão. Você pode abrir o <b>dn.docs</b> e continuar escrevendo: tudo vai para o dn.os quando a internet voltar.</p>
+      <div class="acoes">
+        <button id="abrir-docs" class="principal" type="button" hidden>Abrir o dn.docs</button>
+        <button id="tentar" type="button">Tentar de novo</button>
+      </div>
     </div>
   </div>
   <div class="rodape" id="rodape"></div>
@@ -100,8 +111,24 @@
   async function ir() {
     carregando.style.display = ""; offline.style.display = "none"; palco.classList.remove("parado");
     if (await alcancavel()) { location.replace(URL_INSTANCIA + "/"); return; }
+    // 0.8.34: o site guardou o dn.docs neste computador e disse até quando esta pessoa pode abrir (sem_internet.rs).
+    const docs = Number(window.__DNOS_DOCS_SEM_INTERNET__ || 0) > Date.now();
+    for (const [id, some] of [["aviso", docs], ["aviso-docs", !docs], ["abrir-docs", !docs]]) document.getElementById(id).hidden = some;
     carregando.style.display = "none"; offline.style.display = "block"; palco.classList.add("parado");
+    if (docs) document.getElementById("abrir-docs").focus();
   }
+  // Só o dn.docs abre sem internet; o resto do dn.os precisa do servidor.
+  document.getElementById("abrir-docs").addEventListener("click", () => {
+    const botao = document.getElementById("abrir-docs"), texto = document.getElementById("aviso-docs");
+    botao.disabled = true;
+    location.replace(URL_INSTANCIA + "/docs");
+    // Continua aqui depois de 6 s: a cópia não existe mais neste computador (dados do app apagados).
+    setTimeout(() => {
+      botao.hidden = true; botao.disabled = false;
+      texto.textContent = "A cópia do dn.docs não está mais neste computador. Conecte à internet e abra o dn.docs uma vez para guardá-la de novo.";
+      document.getElementById("tentar").focus();
+    }, 6000);
+  });
 
   document.getElementById("tentar").addEventListener("click", ir);
   window.addEventListener("online", ir);
