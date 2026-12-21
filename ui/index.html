@@ -122,11 +122,10 @@
     const botao = document.getElementById("abrir-docs"), texto = document.getElementById("aviso-docs");
     botao.disabled = true;
     location.replace(URL_INSTANCIA + "/docs");
-    // Continua aqui depois de 6 s: a cópia não existe mais neste computador (dados do app apagados).
+    // Continua aqui depois de 6 s: conexão fraca (o pedido fica pendurado) ou a cópia não existe mais neste computador.
     setTimeout(() => {
-      botao.hidden = true; botao.disabled = false;
-      texto.textContent = "A cópia do dn.docs não está mais neste computador. Conecte à internet e abra o dn.docs uma vez para guardá-la de novo.";
-      document.getElementById("tentar").focus();
+      botao.disabled = false;
+      texto.textContent = "O dn.docs ainda não abriu. Se a internet estiver fraca, desligue o wi-fi e tente de novo. Se continuar assim, conecte e abra o dn.docs uma vez, para guardar a cópia outra vez.";
     }, 6000);
   });
 
