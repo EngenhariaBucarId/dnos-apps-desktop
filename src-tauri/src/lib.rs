@@ -82,7 +82,22 @@ fn navegacao_interna(url: &url::Url, host_da_instancia: &str) -> bool {
         // cookies. Clicar em "assistir no YouTube" sai de www.youtube.com e
         // continua indo para o navegador.
         || host == "www.youtube-nocookie.com"
+        // O post do Instagram mostrado na Arena (0.8.35, 21/12): só o player embutido (/p|reel|tv/<código>/embed).
+        // Sem isto o quadro ficava branco e o app abria o post no navegador sozinho. O resto do Instagram vai para o navegador.
+        || (host == "www.instagram.com" && player_do_instagram(url.path()))
         || host == "localhost"
+}
+
+fn player_do_instagram(caminho: &str) -> bool {
+    let partes: Vec<&str> = caminho.trim_end_matches('/').split('/').collect();
+    // "", tipo, código, "embed" [, "captioned"]
+    (partes.len() == 4 || (partes.len() == 5 && partes[4] == "captioned"))
+        && partes[0].is_empty()
+        && matches!(partes[1], "p" | "reel" | "tv")
+        && !partes[2].is_empty()
+        && partes[2].len() <= 40
+        && partes[2].chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
+        && partes[3] == "embed"
 }
 
 /// Injetado em toda página (local e remota) antes de qualquer script dela.
@@ -193,7 +208,7 @@ const SCRIPT_INICIAL: &str = r#"
     const alvoNovaAba = a.target === "_blank" || e.metaKey || e.ctrlKey;
     if (alvoNovaAba && externo(a.href)) { e.preventDefault(); e.stopPropagation(); }
   }, true);
-  window.__DNOS_DESKTOP__ = { versao: "__DNOS_VERSAO__", meuChrome: true, gravador: true, roteiro: true, reuniao: true, reuniaoMeet: true, reabrir: true, iconeDoApp: true, iconeAnimado: true, apresentacaoEmbutida: true, produtosEmbutidos: true, copiasEstudio: true, copiasPartes: true, copiasEndereco: true, oauthRetorno: true, salvarVideo: true, salvarArquivo: true, buddyFora: true, videosDoYoutube: true, aprendaVisao: !!window.__DNOS_GRAVADOR_MAC__, exploracao: !!window.__DNOS_COMPUTADOR__, exploracaoApps: !!window.__DNOS_COMPUTADOR__, gravadorMac: !!window.__DNOS_GRAVADOR_MAC__, roteiroMac: !!window.__DNOS_COMPUTADOR__, sistema: window.__DNOS_COMPUTADOR__ || "" };
+  window.__DNOS_DESKTOP__ = { versao: "__DNOS_VERSAO__", meuChrome: true, gravador: true, roteiro: true, reuniao: true, reuniaoMeet: true, reabrir: true, iconeDoApp: true, iconeAnimado: true, apresentacaoEmbutida: true, produtosEmbutidos: true, copiasEstudio: true, copiasPartes: true, copiasEndereco: true, oauthRetorno: true, salvarVideo: true, salvarArquivo: true, buddyFora: true, videosDoYoutube: true, videosDoInstagram: true, aprendaVisao: !!window.__DNOS_GRAVADOR_MAC__, exploracao: !!window.__DNOS_COMPUTADOR__, exploracaoApps: !!window.__DNOS_COMPUTADOR__, gravadorMac: !!window.__DNOS_GRAVADOR_MAC__, roteiroMac: !!window.__DNOS_COMPUTADOR__, sistema: window.__DNOS_COMPUTADOR__ || "" };
 })();
 "#;
 
@@ -205,7 +220,7 @@ const SCRIPT_APRESENTACAO: &str = r#"
 (() => {
   // O script inicial rodou nesta página? E a ponte do Tauri chegou?
   const tinhaFlag = !!window.__DNOS_DESKTOP__, temTauri = !!window.__TAURI__;
-  window.__DNOS_DESKTOP__ = Object.assign({ versao: "__DNOS_VERSAO__", meuChrome: true, gravador: true, roteiro: true, reuniao: true, reuniaoMeet: true }, window.__DNOS_DESKTOP__ || {}, { meuChrome: true, gravador: true, roteiro: true, reuniao: true, reuniaoMeet: true, reabrir: true, iconeDoApp: true, iconeAnimado: true, apresentacaoEmbutida: true, produtosEmbutidos: true, copiasEstudio: true, copiasPartes: true, copiasEndereco: true, oauthRetorno: true, salvarVideo: true, salvarArquivo: true, buddyFora: true, videosDoYoutube: true, aprendaVisao: !!window.__DNOS_GRAVADOR_MAC__, exploracao: !!window.__DNOS_COMPUTADOR__, exploracaoApps: !!window.__DNOS_COMPUTADOR__, gravadorMac: !!window.__DNOS_GRAVADOR_MAC__, roteiroMac: !!window.__DNOS_COMPUTADOR__, sistema: window.__DNOS_COMPUTADOR__ || "" });
+  window.__DNOS_DESKTOP__ = Object.assign({ versao: "__DNOS_VERSAO__", meuChrome: true, gravador: true, roteiro: true, reuniao: true, reuniaoMeet: true }, window.__DNOS_DESKTOP__ || {}, { meuChrome: true, gravador: true, roteiro: true, reuniao: true, reuniaoMeet: true, reabrir: true, iconeDoApp: true, iconeAnimado: true, apresentacaoEmbutida: true, produtosEmbutidos: true, copiasEstudio: true, copiasPartes: true, copiasEndereco: true, oauthRetorno: true, salvarVideo: true, salvarArquivo: true, buddyFora: true, videosDoYoutube: true, videosDoInstagram: true, aprendaVisao: !!window.__DNOS_GRAVADOR_MAC__, exploracao: !!window.__DNOS_COMPUTADOR__, exploracaoApps: !!window.__DNOS_COMPUTADOR__, gravadorMac: !!window.__DNOS_GRAVADOR_MAC__, roteiroMac: !!window.__DNOS_COMPUTADOR__, sistema: window.__DNOS_COMPUTADOR__ || "" });
   try { window.dispatchEvent(new CustomEvent("dnos-desktop", { detail: window.__DNOS_DESKTOP__ })); } catch {}
   let recarregou = false;
   if ((!tinhaFlag || !temTauri) && location.protocol.startsWith("http")) {
@@ -585,6 +600,12 @@ mod testes {
         assert!(!navegacao_interna(&url::Url::parse("https://dndash.dnia.ai.evil.com/v/x").unwrap(), h));
         assert!(!navegacao_interna(&url::Url::parse("https://evil-dnia.ai/v/x").unwrap(), h));
         assert!(navegacao_interna(&url::Url::parse("https://www.youtube-nocookie.com/embed/abc?rel=0").unwrap(), h));
+        assert!(navegacao_interna(&url::Url::parse("https://www.instagram.com/p/DgN49xOsSxA/embed/").unwrap(), h));
+        assert!(navegacao_interna(&url::Url::parse("https://www.instagram.com/reel/Dg8MyJwT2Eo/embed/captioned/").unwrap(), h));
+        assert!(!navegacao_interna(&url::Url::parse("https://www.instagram.com/p/DgN49xOsSxA/").unwrap(), h));
+        assert!(!navegacao_interna(&url::Url::parse("https://www.instagram.com/accounts/login/").unwrap(), h));
+        assert!(!navegacao_interna(&url::Url::parse("https://www.instagram.com/squadcom_br/").unwrap(), h));
+        assert!(!navegacao_interna(&url::Url::parse("https://instagram.com.evil.com/p/x/embed/").unwrap(), h));
         assert!(!navegacao_interna(&url::Url::parse("https://www.youtube.com/watch?v=abc").unwrap(), h));
     }
 }
